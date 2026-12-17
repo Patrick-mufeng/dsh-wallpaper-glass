@@ -11,7 +11,7 @@
 # dsh-plugin-wallpaper-engine*。
 #
 diff --git a/lib/client.js b/lib/client.js
-index 93d52f8..2fb12a7 100644
+index 93d52f8..56a44aa 100644
 --- a/lib/client.js
 +++ b/lib/client.js
 @@ -1,5 +1,5 @@
@@ -780,7 +780,20 @@ index 93d52f8..2fb12a7 100644
  
  
  				  // ── 页签级重置（issue #192 用户口径：「每个选项卡后面加重置，重置指定选项卡」）──────────
-@@ -24354,13 +24359,31 @@ window.__ModuleLoader__.load({
+@@ -22302,6 +22307,12 @@ window.__ModuleLoader__.load({
+ 		// client module loader (see @deepseek-ai/dsh-client-web), so out-of-tree client
+ 		// bundles can require it just like "react".
+ 		const ReactDOM = require("react-dom");
++		// DSH 0.3 把 createRoot 从共享 react-dom 入口移到了 react-dom/client（0.2 的 react-dom 仍直接暴露它）。
++		// 新入口优先、旧宿主回退：否则 0.3 上 typeof ReactDOM.createRoot !== "function" ⇒ 更新公告 portal 被静默跳过。
++		const ReactDOMClient = (() => {
++		  try { return require("react-dom/client"); }
++		  catch { return ReactDOM; }
++		})();
+ 
+ 		const SETTINGS_KEY = "dsh-wallpaper-engine:selection";
+ 		// Host-sourced settings: the same-origin route the browser half uses to read
+@@ -24354,13 +24365,31 @@ window.__ModuleLoader__.load({
  		  { id: "appearance", get label() { return weT("外观"); } },
  		  { id: "playback", get label() { return weT("播放"); } },
  		  { id: "system", get label() { return weT("系统"); } },
@@ -814,7 +827,7 @@ index 93d52f8..2fb12a7 100644
  		};
  		// ── 可见页签表（ADR-0013 D3① 的"页签安全" + P-D S5e 的 D-6(b) 收口）──────────
  		// 口径：**整页**都归某个子包浏览器半边的页签，只有在那一半真的在台上时才进导航。为什么必须
-@@ -26814,14 +26837,16 @@ window.__ModuleLoader__.load({
+@@ -26814,14 +26843,16 @@ window.__ModuleLoader__.load({
  		    // 下钻的库视图也随页签一起退出：否则切走再切回来，看到的还是库而不是该页内容。
  		    if (selection.pickerOpen) setTransient("pickerOpen", false);
  		    setTransient("pickerDraft", false);
@@ -836,7 +849,7 @@ index 93d52f8..2fb12a7 100644
  
  		  // 页签安全（ADR-0013 D3① + D-6(b)）：可见页签表变了（面板节注册表变化 / 组件行状态随
  		  // inventory 轮询回到本地）而当前页签不在表里 ⇒ 回落到第一个可见页签，自愈、不用用户自己点走。
-@@ -26987,49 +27012,23 @@ window.__ModuleLoader__.load({
+@@ -26987,49 +27018,23 @@ window.__ModuleLoader__.load({
  		  // 渲染器只拿值 + 回调（同模态框那条契约）。判定就一句：
  		  // token 变了且不在加载中才重拉。
  		  // ── 页签面板内容（函数声明提升，renderActiveTab 在 return 里先调用）──────
@@ -900,7 +913,7 @@ index 93d52f8..2fb12a7 100644
  		    if (activeTab === "appearance") return renderAppearanceTab({
  		      setSetting, setTransient,
  		      fontSet: fontSetCtx(),
-@@ -28288,8 +28287,15 @@ window.__ModuleLoader__.load({
+@@ -28288,8 +28293,15 @@ window.__ModuleLoader__.load({
  		//    屏上顺序 = (order, 注册序)：头像固定 order 1，子包各自声明 2 / 3（跨包求值顺序不是契约）。
  		//    子包产物可能**在本组件挂载之后**才求值（loader 按需）⇒ 挂载期还要装一个 attacher
  		//    让迟到的层立刻补接（见 ctx.effect 里的 weSetLayerAttacher）。
@@ -918,7 +931,7 @@ index 93d52f8..2fb12a7 100644
  
  		function apply(ctx) {
  		  // 0. i18n：把插件文案接上宿主的 locale 服务（`ctx.get("locale")`，可选服务 + 短轮询 ——
-@@ -28717,8 +28723,14 @@ window.__ModuleLoader__.load({
+@@ -28717,10 +28729,16 @@ window.__ModuleLoader__.load({
  
  		  // 3. Chat-interface rope dock: the draggable pull-cord + glass repo side
  		  //    panel, portalled onto <body> under its own React root — independent of
@@ -933,18 +946,23 @@ index 93d52f8..2fb12a7 100644
 +		  //    体积可忽略，且删掉会牵动十余处引用；功能上它已无任何挂载点，不会再上屏。
 +		  //    想恢复吉祥物：把下面 root.render 换回 React.createElement(RopeDock, null) 即可。
  		  if (ctx.effect && typeof document !== "undefined" &&
- 		      typeof ReactDOM !== "undefined" && typeof ReactDOM.createRoot === "function") {
+-		      typeof ReactDOM !== "undefined" && typeof ReactDOM.createRoot === "function") {
++		      typeof ReactDOMClient !== "undefined" && typeof ReactDOMClient.createRoot === "function") {
  		    ctx.effect(() => {
-@@ -28730,7 +28742,7 @@ window.__ModuleLoader__.load({
+ 		      let host = document.getElementById(ROPE_DOCK_ID);
+ 		      if (!host && document.body && typeof document.createElement === "function") {
+@@ -28729,8 +28747,8 @@ window.__ModuleLoader__.load({
+ 		        document.body.appendChild(host);
  		      }
  		      if (!host) return undefined;
- 		      const root = ReactDOM.createRoot(host);
+-		      const root = ReactDOM.createRoot(host);
 -		      root.render(React.createElement(RopeDock, null));
++		      const root = ReactDOMClient.createRoot(host);
 +		      root.render(React.createElement(UpdateNotice, null));
  		      return () => {
  		        try { root.unmount(); } catch { /* already gone */ }
  		        if (host.parentNode) host.parentNode.removeChild(host);
-@@ -28832,7 +28844,7 @@ window.__ModuleLoader__.load({
+@@ -28832,7 +28850,7 @@ window.__ModuleLoader__.load({
  		};
  
  		// ── 跨包浏览器半边通道（ADR-0014 S5.1 / S5.4「宿主注入显式键集」）────────────────────

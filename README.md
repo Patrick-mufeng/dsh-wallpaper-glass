@@ -62,7 +62,7 @@ dsh plugin --profile desktop add <本仓库的本地路径或打包后的 tgz>
 dsh plugin --profile web add <同上>
 ```
 
-前置：**Node.js >= 22.12.0**、**DSH 0.2 内核**、**pnpm**。安装前完全退出 DSH。
+前置：**Node.js >= 22.12.0**、**DSH 0.2 / 0.3 内核**（见 `engines.dsh`）、**pnpm**。安装前完全退出 DSH。
 
 > ⚠️ 主包 `package.json` 的 `dependencies` 指向同版本的 3 个子包（`1.4.2`）。
 > 若从本地安装，请确保四个包目录在同一层级，或先 `pnpm link` 好再装。
@@ -108,6 +108,15 @@ dsh plugin --profile web add <同上>
 | `lib/client.js` | `PICKER_TABS` 6 → 4 项；`PICKER_TAB_LEGACY` 把 `extensions` / `about` 迁移到 `system`；删除 `renderExtensionsTab()` 与 `renderAboutTab()`；`renderMascotTab()` 返回 `null`；`RopeDock` 不再挂载（portal 改为只渲染 `UpdateNotice`）；取消 avatar 扩展模块注册 |
 | `cordis.patch.yml` | 9 行 → 4 行 |
 | `package.json` | `dependencies` 8 → 3 个子包；`files` 白名单剔除已删素材 |
+
+### 四之二、DSH 0.3 兼容（2026-12-17）
+
+DSH 0.3.0-rc.3 起有两处门槛，本仓库已跟着上游 1.5.4 的做法弥合：
+
+- `engines.dsh` 由 `^0.2.0-rc.1` 放宽为 `^0.2.0-rc.1 || ^0.3.0-rc.1`（否则 0.3 宿主判 `incompatible-version`，整个 bundle 被跳过）
+- `lib/client.js`：0.3 的共享 `react-dom` 不再暴露 `createRoot`（已移到 `react-dom/client`，React 19）。新增 `ReactDOMClient`（优先 `react-dom/client`，旧宿主回退 `react-dom`），并把更新公告 portal 的守卫/调用改用它；`peerDependencies.react` 同时接受 `^18.2.0 || ^19.3.1`
+
+> 上游 1.5.4 在本仓库裁剪范围之外还带回了很多功能，此处只取 0.3 兼容这一个改动。
 
 ### 五、布局与视觉修复
 

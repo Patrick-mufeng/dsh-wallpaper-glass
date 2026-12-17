@@ -22307,6 +22307,12 @@ window.__ModuleLoader__.load({
 		// client module loader (see @deepseek-ai/dsh-client-web), so out-of-tree client
 		// bundles can require it just like "react".
 		const ReactDOM = require("react-dom");
+		// DSH 0.3 把 createRoot 从共享 react-dom 入口移到了 react-dom/client（0.2 的 react-dom 仍直接暴露它）。
+		// 新入口优先、旧宿主回退：否则 0.3 上 typeof ReactDOM.createRoot !== "function" ⇒ 更新公告 portal 被静默跳过。
+		const ReactDOMClient = (() => {
+		  try { return require("react-dom/client"); }
+		  catch { return ReactDOM; }
+		})();
 
 		const SETTINGS_KEY = "dsh-wallpaper-engine:selection";
 		// Host-sourced settings: the same-origin route the browser half uses to read
@@ -28732,7 +28738,7 @@ window.__ModuleLoader__.load({
 		  //    体积可忽略，且删掉会牵动十余处引用；功能上它已无任何挂载点，不会再上屏。
 		  //    想恢复吉祥物：把下面 root.render 换回 React.createElement(RopeDock, null) 即可。
 		  if (ctx.effect && typeof document !== "undefined" &&
-		      typeof ReactDOM !== "undefined" && typeof ReactDOM.createRoot === "function") {
+		      typeof ReactDOMClient !== "undefined" && typeof ReactDOMClient.createRoot === "function") {
 		    ctx.effect(() => {
 		      let host = document.getElementById(ROPE_DOCK_ID);
 		      if (!host && document.body && typeof document.createElement === "function") {
@@ -28741,7 +28747,7 @@ window.__ModuleLoader__.load({
 		        document.body.appendChild(host);
 		      }
 		      if (!host) return undefined;
-		      const root = ReactDOM.createRoot(host);
+		      const root = ReactDOMClient.createRoot(host);
 		      root.render(React.createElement(UpdateNotice, null));
 		      return () => {
 		        try { root.unmount(); } catch { /* already gone */ }
